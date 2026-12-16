@@ -18,14 +18,14 @@ public record BusProperties(
 ) {
 
 	public record Scheduler(
-		@DefaultValue("false") boolean enabled,
+		@DefaultValue("true") boolean enabled,
 		@DefaultValue("60s") Duration pollInterval,
 		@DefaultValue("6") int maxCallsPerTick,
 		@DefaultValue("Asia/Seoul") String zone,
 		@DefaultValue("06:00") String activeFrom,
 		@DefaultValue("23:00") String activeTo,
 		@DefaultValue("400000") long dailyCallLimit,
-		@DefaultValue("2") int arrivalStationCount,
+		@DefaultValue("120s") Duration arrivalWindow,
 		@DefaultValue("300s") Duration cacheTtl
 	) {
 

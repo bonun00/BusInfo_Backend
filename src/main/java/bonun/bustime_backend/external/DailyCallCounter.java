@@ -1,4 +1,4 @@
-package bonun.bustime_backend.service;
+package bonun.bustime_backend.external;
 
 import java.time.Clock;
 import java.time.Duration;

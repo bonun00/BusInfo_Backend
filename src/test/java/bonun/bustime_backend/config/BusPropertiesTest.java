@@ -19,11 +19,11 @@ class BusPropertiesTest {
 			.bindOrCreate("bus", BusProperties.class);
 
 		BusProperties.Scheduler scheduler = properties.scheduler();
-		assertThat(scheduler.enabled()).isFalse();
+		assertThat(scheduler.enabled()).isTrue();
 		assertThat(scheduler.pollInterval()).isEqualTo(Duration.ofSeconds(60));
 		assertThat(scheduler.maxCallsPerTick()).isEqualTo(6);
 		assertThat(scheduler.cacheTtl()).isEqualTo(Duration.ofSeconds(300));
-		assertThat(scheduler.arrivalStationCount()).isEqualTo(2);
+		assertThat(scheduler.arrivalWindow()).isEqualTo(Duration.ofSeconds(120));
 
 		// 65개 중 이룡농협·이룡이 같은 ID라 64개
 		assertThat(properties.stops()).hasSize(65);

@@ -25,7 +25,7 @@ public class SchedulingConfig {
 	@Bean
 	public ArrivalEstimator arrivalEstimator(BusProperties properties) {
 		BusProperties.Scheduler scheduler = properties.scheduler();
-		return new ArrivalEstimator(properties.nodeIds(), scheduler.arrivalStationCount(), scheduler.maxPollGap());
+		return new ArrivalEstimator(properties.nodeIds(), scheduler.arrivalWindow(), scheduler.maxPollGap());
 	}
 
 	// 회차당 호출을 동시에 보내는 전용 스레드 풀. Tomcat 요청 스레드·스케줄러 스레드와 분리한다

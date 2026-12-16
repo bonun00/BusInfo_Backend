@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import bonun.bustime_backend.dto.ArrivalInfo;
-import bonun.bustime_backend.dto.ArrivalItem;
+import bonun.bustime_backend.external.ArrivalItem;
 
 /**
  * 공공 API 값이 바뀐 시각을 기준으로 도착 예정 시각(expireAt)을 계산한다.
@@ -55,18 +55,18 @@ public class ArrivalEstimator {
 		.thenComparingInt(ArrivalItem::arrTime);
 
 	private final Set<String> trackedNodeIds;
-	private final int arrivalStationCount;
+	private final Duration arrivalWindow;
 	private final Duration maxPollGap;
 	private final Map<String, StopState> states = new ConcurrentHashMap<>();
 
 	/**
-	 * @param trackedNodeIds      상태를 보관할 정류장 (그 외 정류장은 조회 시각 기준으로 계산)
-	 * @param arrivalStationCount 이 정류장 수 이하에서 응답에서 사라지면 도착으로 판단
-	 * @param maxPollGap          직전 조회와 이 시간 넘게 벌어지면 이전 상태를 버리고 새로 시작
+	 * @param trackedNodeIds 상태를 보관할 정류장 (그 외 정류장은 조회 시각 기준으로 계산)
+	 * @param arrivalWindow  응답에서 사라진 버스의 도착 예정까지 이 시간 이하로 남았으면(또는 지났으면) 도착으로 판단
+	 * @param maxPollGap     직전 조회와 이 시간 넘게 벌어지면 이전 상태를 버리고 새로 시작
 	 */
-	public ArrivalEstimator(Set<String> trackedNodeIds, int arrivalStationCount, Duration maxPollGap) {
+	public ArrivalEstimator(Set<String> trackedNodeIds, Duration arrivalWindow, Duration maxPollGap) {
 		this.trackedNodeIds = Set.copyOf(trackedNodeIds);
-		this.arrivalStationCount = arrivalStationCount;
+		this.arrivalWindow = arrivalWindow;
 		this.maxPollGap = maxPollGap;
 	}
 
@@ -103,7 +103,7 @@ public class ArrivalEstimator {
 			for (String route : routes) {
 				List<ArrivalItem> cur = new ArrayList<>(current.getOrDefault(route, List.of()));
 				cur.sort(BY_DISTANCE);
-				List<TrackedBus> matched = match(previous.getOrDefault(route, List.of()), cur, changeAt, changes);
+				List<TrackedBus> matched = match(previous.getOrDefault(route, List.of()), cur, changeAt, now, changes);
 				if (!matched.isEmpty()) {
 					next.put(route, matched);
 				}
@@ -120,7 +120,7 @@ public class ArrivalEstimator {
 	}
 
 	// 직전 버스 목록(prev)과 이번 응답(cur)을 가까운 순서대로 맞춰 본다
-	private List<TrackedBus> match(List<TrackedBus> prev, List<ArrivalItem> cur, Instant changeAt,
+	private List<TrackedBus> match(List<TrackedBus> prev, List<ArrivalItem> cur, Instant changeAt, Instant now,
 		List<Change> changes) {
 		List<TrackedBus> next = new ArrayList<>();
 		int i = 0;
@@ -143,7 +143,7 @@ public class ArrivalEstimator {
 					continue;
 				}
 				// 이번 응답의 버스가 직전 버스보다 멀다 → 직전 버스는 이번 응답에서 사라졌다
-				gone(bus, next, changes);
+				gone(bus, next, changes, now);
 				j++;
 				continue;
 			}
@@ -152,19 +152,21 @@ public class ArrivalEstimator {
 			i++;
 		}
 		while (j < prev.size()) {
-			gone(prev.get(j++), next, changes);
+			gone(prev.get(j++), next, changes, now);
 		}
 		next.sort(Comparator.comparing(TrackedBus::item, BY_DISTANCE));
 		return next;
 	}
 
-	private void gone(TrackedBus bus, List<TrackedBus> next, List<Change> changes) {
-		if (bus.item().arrPrevStationCnt() <= arrivalStationCount) {
+	// 사라진 버스: 도착할 때가 됐으면 도착, 아직 한참 남았으면 데이터 누락으로 본다.
+	// 정류장 수 대신 시각으로 판단한다. 농어촌 노선은 정류장 간 거리가 제각각이라 정류장 수로는 도착 여부를 알기 어렵다
+	private void gone(TrackedBus bus, List<TrackedBus> next, List<Change> changes, Instant now) {
+		if (bus.expireAt() - now.toEpochMilli() <= arrivalWindow.toMillis()) {
 			changes.add(change(ChangeType.ARRIVED, bus.item()));
 		} else if (bus.missedPolls() >= 1) {
 			changes.add(change(ChangeType.DROPPED, bus.item()));
 		} else {
-			// 정류장이 많이 남았는데 사라지면 데이터 누락으로 보고 한 번은 기존 예측을 유지한다
+			// 도착 예정까지 한참 남았는데 사라지면 데이터 누락으로 보고 한 번은 기존 예측을 유지한다
 			next.add(new TrackedBus(bus.item(), bus.expireAt(), bus.missedPolls() + 1));
 			changes.add(change(ChangeType.MISSING, bus.item()));
 		}

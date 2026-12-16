@@ -2,15 +2,19 @@ spring:
   application:
     name: BusTime_backend
   config:
+    # 로컬에서는 .env 파일(public-api.service-key=...)에서, 배포 환경에서는 환경변수에서 읽는다
     import: optional:file:.env[.properties]
 
-  cache:
-    type: redis
   data:
     redis:
-      host: ${spring.data.redis.host:127.0.0.1}
-      port: ${spring.data.redis.port:6379}
+      # 로컬 기본값. 배포 환경에서는 SPRING_DATA_REDIS_HOST/PORT/PASSWORD 환경변수가 우선한다
+      host: 127.0.0.1
+      port: 6379
       database: 0
+
+web:
+  cors:
+    allowed-origins: http://localhost:5173   # 로컬 프론트(Vite). 여러 개면 쉼표로 구분
 
 management:
   endpoints:
@@ -23,22 +27,25 @@ management:
         enabled: true
       show-details: never
 
+# 국토교통부 TAGO 정류소별 도착 예정 정보 API
+# service-key는 설정 파일에 두지 않는다 (.env 또는 PUBLIC_API_SERVICE_KEY 환경변수)
 public-api:
-  service-key: ${public-api.service-key}
+  base-url: https://apis.data.go.kr/1613000/ArvlInfoInqireService
+  city-code: 38320          # TAGO 도시 코드
+  route-prefixes: 113,250   # 서비스 대상 노선 (113-1처럼 지선이 붙은 번호도 포함)
 
 bus:
   scheduler:
-    # 배포 후 Render 환경변수 BUS_SCHEDULER_ENABLED=true 로 켠다 (실행 중에 확인하므로 재배포 불필요)
-    enabled: false
+    # 공공 API는 스케줄러만 호출하므로 끄면 도착 정보가 채워지지 않는다 (점검 등으로 멈출 때만 false)
+    enabled: true
     tick: PT5S              # 조회할 차례인 정류장을 고르는 주기
-    initial-delay: PT30S
     poll-interval: 60s      # 정류장별 조회 주기 (측정한 갱신 간격 중앙값 122초의 절반)
-    max-calls-per-tick: 6   # 64개를 60초 안에 돌려면 tick(5초)당 6개
+    max-calls-per-tick: 6   # 64개를 60초 안에 돌려면 tick(5초)당 6개 (3개로 줄여도 code=99 실패율이 같아 6개 유지)
     zone: Asia/Seoul
     active-from: "06:00"
     active-to: "23:00"
     daily-call-limit: 400000  # 한도 50만 회의 80%
-    arrival-station-count: 2  # 이 정류장 수 이하에서 사라지면 도착으로 판단
+    arrival-window: 120s      # 사라진 버스의 도착 예정이 이 시간 안이면 도착으로 판단 (조회 주기 60초 + 보정 오차 30초 + 여유)
     cache-ttl: 300s
   stops:
     - { name: "창 원 T/R", node-id: TSB390000116 }

@@ -1,8 +1,9 @@
 name: CI/CD via GHCR to EC2
 
+# 현재 운영은 Render에서 하므로 main 푸시 때 EC2로 자동 배포하지 않는다 (필요하면 수동 실행만)
 on:
-  push:
-    branches: [ main ]
+#  push:
+#    branches: [ main ]
   workflow_dispatch: {}
 
 concurrency:

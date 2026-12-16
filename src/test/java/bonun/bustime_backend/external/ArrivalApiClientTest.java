@@ -1,20 +1,33 @@
-package bonun.bustime_backend.service;
+package bonun.bustime_backend.external;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 import java.util.List;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import bonun.bustime_backend.dto.ArrivalItem;
 
 class ArrivalApiClientTest {
 
-	private final ArrivalApiClient client = new ArrivalApiClient(null, new ObjectMapper(), null, "key",
-		"http://localhost");
+	private final RestTemplate restTemplate = new RestTemplate();
+	private final ArrivalApiClient client = new ArrivalApiClient(restTemplate, new ObjectMapper(),
+		mock(DailyCallCounter.class), "key", "http://localhost", "38320", new String[] {"113", "250"});
+
+	// 미등록 키로 실제 호출했을 때 받은 응답 (HTTP 403)
+	private static final String UNREGISTERED_KEY_ERROR = "{\"OpenAPI_ServiceResponse\":{\"cmmMsgHeader\":{"
+		+ "\"errMsg\":\"SERVICE_KEY_IS_NOT_REGISTERED_ERROR\",\"returnAuthMsg\":\"등록되지 않은 서비스키\","
+		+ "\"returnReasonCode\":\"30\"}}}";
 
 	private static String response(String items) {
 		return "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":" + items + "}}}";
@@ -63,18 +76,35 @@ class ArrivalApiClientTest {
 	}
 
 	@Test
-	void 포털_에러는_XML로_와도_코드를_읽어_예외를_던진다() {
-		String body = "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg>"
-			+ "<returnAuthMsg>LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR</returnAuthMsg>"
-			+ "<returnReasonCode>22</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>";
+	void 포털_에러가_4xx로_오면_본문의_에러코드로_예외를_던진다() {
+		MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
+		server.expect(requestTo(Matchers.startsWith("http://localhost/")))
+			.andRespond(withStatus(HttpStatus.FORBIDDEN)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(UNREGISTERED_KEY_ERROR));
 
-		assertThatThrownBy(() -> client.parse(body))
+		assertThatThrownBy(() -> client.fetch("N1"))
 			.isInstanceOf(PublicApiException.class)
 			.satisfies(e -> {
 				PublicApiException ex = (PublicApiException) e;
-				assertThat(ex.code()).isEqualTo("22");
+				assertThat(ex.code()).isEqualTo("30");
 				assertThat(ex.isFatal()).isTrue();
 			});
+		server.verify();
+	}
+
+	@Test
+	void 포털_에러가_200으로_와도_에러코드로_예외를_던진다() {
+		assertThatThrownBy(() -> client.parse(UNREGISTERED_KEY_ERROR))
+			.isInstanceOf(PublicApiException.class)
+			.satisfies(e -> assertThat(((PublicApiException) e).code()).isEqualTo("30"));
+	}
+
+	@Test
+	void JSON이_아니면_예외를_던진다() {
+		assertThatThrownBy(() -> client.parse("<error>SERVICE ERROR</error>"))
+			.isInstanceOf(PublicApiException.class)
+			.satisfies(e -> assertThat(((PublicApiException) e).code()).isEqualTo("NOT_JSON"));
 	}
 
 	@Test

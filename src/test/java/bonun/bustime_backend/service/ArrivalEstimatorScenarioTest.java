@@ -10,7 +10,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import bonun.bustime_backend.dto.ArrivalItem;
+import bonun.bustime_backend.external.ArrivalItem;
+
 
 /**
  * tago_probe.py 측정 통계(갱신 간격 중앙값 122초, 범위 30~454초)로 만든 가상 시나리오에서
@@ -40,7 +41,7 @@ class ArrivalEstimatorScenarioTest {
 	}
 
 	private static Result simulate(List<Long> updates, long arrival) {
-		ArrivalEstimator estimator = new ArrivalEstimator(Set.of(NODE), 2, Duration.ofSeconds(150));
+		ArrivalEstimator estimator = new ArrivalEstimator(Set.of(NODE), Duration.ofSeconds(120), Duration.ofSeconds(150));
 		long maxLegacy = 0;
 		double maxNew = 0;
 

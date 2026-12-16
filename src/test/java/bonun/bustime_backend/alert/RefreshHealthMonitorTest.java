@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 
-import bonun.bustime_backend.service.PublicApiException;
+import bonun.bustime_backend.external.PublicApiException;
 
 class RefreshHealthMonitorTest {
 

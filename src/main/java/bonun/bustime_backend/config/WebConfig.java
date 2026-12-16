@@ -1,25 +1,24 @@
 package bonun.bustime_backend.config;
 
-import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+// 조회 API만 있으므로 GET만 허용한다. 허용할 프론트 주소는 web.cors.allowed-origins로 정한다
 @Configuration
-public class WebConfig {
+public class WebConfig implements WebMvcConfigurer {
 
-	@Bean
-	public WebMvcConfigurer corsConfigurer() {
-		return new WebMvcConfigurer() {
-			@Override
-			public void addCorsMappings(CorsRegistry registry) {
-				registry.addMapping("/**")
-					.allowedOrigins("http://localhost:5173")
-					.allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-					.allowCredentials(true)
-					.allowedHeaders("*")
-					.allowCredentials(false);
-			}
-		};
+	private final String[] allowedOrigins;
+
+	public WebConfig(@Value("${web.cors.allowed-origins}") String[] allowedOrigins) {
+		this.allowedOrigins = allowedOrigins;
+	}
+
+	@Override
+	public void addCorsMappings(CorsRegistry registry) {
+		registry.addMapping("/**")
+			.allowedOrigins(allowedOrigins)
+			.allowedMethods("GET", "OPTIONS");
 	}
 }

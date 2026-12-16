@@ -10,7 +10,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import bonun.bustime_backend.dto.ArrivalInfo;
-import bonun.bustime_backend.dto.ArrivalItem;
+import bonun.bustime_backend.external.ArrivalItem;
 import bonun.bustime_backend.service.ArrivalEstimator.ChangeType;
 import bonun.bustime_backend.service.ArrivalEstimator.Estimate;
 
@@ -19,7 +19,7 @@ class ArrivalEstimatorTest {
 	private static final String NODE = "TSB390000116";
 	private static final Instant T0 = Instant.parse("2026-08-25T00:00:00Z");
 
-	private final ArrivalEstimator estimator = new ArrivalEstimator(Set.of(NODE), 2, Duration.ofSeconds(150));
+	private final ArrivalEstimator estimator = new ArrivalEstimator(Set.of(NODE), Duration.ofSeconds(120), Duration.ofSeconds(150));
 
 	private static ArrivalItem bus(String routeNo, int arrTime, int stations) {
 		return new ArrivalItem(NODE, "창원 T/R", "R" + routeNo, routeNo, "농어촌버스", "일반차량", arrTime, stations);
@@ -63,7 +63,7 @@ class ArrivalEstimatorTest {
 	}
 
 	@Test
-	void 남은_정류장_2개_이하에서_사라지면_도착으로_보고_제거한다() {
+	void 도착_예정이_가까울_때_사라지면_도착으로_보고_제거한다() {
 		estimator.estimate(NODE, List.of(bus("113", 90, 2)), at(0));
 
 		Estimate estimate = estimator.estimate(NODE, List.of(), at(60));
@@ -73,7 +73,40 @@ class ArrivalEstimatorTest {
 	}
 
 	@Test
-	void 정류장이_많이_남았는데_사라지면_한_번은_예측을_유지하고_다음에도_없으면_제거한다() {
+	void 정류장이_적게_남았어도_도착_예정이_한참_남았으면_누락으로_보고_예측을_유지한다() {
+		// 농어촌 노선은 정류장 사이가 멀 수 있어 1정류장 전이라도 10분 넘게 걸릴 수 있다
+		estimator.estimate(NODE, List.of(bus("113", 600, 1)), at(0));
+
+		Estimate estimate = estimator.estimate(NODE, List.of(), at(60));
+
+		assertThat(estimate.arrivals()).extracting(ArrivalInfo::expireAt).containsExactly(millis(600));
+		assertThat(estimate.changes()).extracting(ArrivalEstimator.Change::type).containsExactly(ChangeType.MISSING);
+	}
+
+	@Test
+	void 정류장이_많이_남았어도_도착_예정이_가까우면_도착으로_본다() {
+		estimator.estimate(NODE, List.of(bus("250", 150, 5)), at(0));
+
+		Estimate estimate = estimator.estimate(NODE, List.of(), at(60));
+
+		assertThat(estimate.arrivals()).isEmpty();
+		assertThat(estimate.changes()).extracting(ArrivalEstimator.Change::type).containsExactly(ChangeType.ARRIVED);
+	}
+
+	@Test
+	void 누락으로_유지하던_버스가_도착_예정에_가까워진_뒤에도_없으면_도착으로_본다() {
+		estimator.estimate(NODE, List.of(bus("250", 200, 6)), at(0));
+
+		Estimate missing = estimator.estimate(NODE, List.of(), at(60));
+		assertThat(missing.changes()).extracting(ArrivalEstimator.Change::type).containsExactly(ChangeType.MISSING);
+
+		Estimate arrived = estimator.estimate(NODE, List.of(), at(120));
+		assertThat(arrived.arrivals()).isEmpty();
+		assertThat(arrived.changes()).extracting(ArrivalEstimator.Change::type).containsExactly(ChangeType.ARRIVED);
+	}
+
+	@Test
+	void 도착_예정이_한참_남았는데_사라지면_한_번은_예측을_유지하고_다음에도_없으면_제거한다() {
 		estimator.estimate(NODE, List.of(bus("250", 700, 6)), at(0));
 
 		Estimate missing = estimator.estimate(NODE, List.of(), at(60));

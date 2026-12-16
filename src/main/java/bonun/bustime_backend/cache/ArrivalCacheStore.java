@@ -1,7 +1,6 @@
-package bonun.bustime_backend.service;
+package bonun.bustime_backend.cache;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,26 +19,21 @@ public class ArrivalCacheStore {
 
 	private static final String KEY_PREFIX = "arrivalInfo:";
 
-	private final RedisTemplate<String, Object> redisTemplate;
+	private final RedisTemplate<String, List<ArrivalInfo>> arrivalCacheTemplate;
 
-	@SuppressWarnings("unchecked")
 	public Optional<List<ArrivalInfo>> get(String nodeId) {
 		try {
-			Object cached = redisTemplate.opsForValue().get(key(nodeId));
-			if (cached instanceof List<?> list) {
-				return Optional.of((List<ArrivalInfo>) list);
-			}
+			return Optional.ofNullable(arrivalCacheTemplate.opsForValue().get(key(nodeId)));
 		} catch (RuntimeException e) {
-			// Redis 장애나 역직렬화 실패는 캐시 miss로 처리
+			// Redis 장애나 역직렬화 실패(예: 저장 형식이 바뀐 이전 데이터)는 캐시 miss로 처리
 			log.warn("Redis 조회 실패 - key={}: {}", key(nodeId), e.toString());
+			return Optional.empty();
 		}
-		return Optional.empty();
 	}
 
 	public boolean put(String nodeId, List<ArrivalInfo> arrivals, Duration ttl) {
 		try {
-			// 직렬화 시 구현 클래스명이 함께 저장되므로, 역직렬화 가능한 ArrayList로 저장한다
-			redisTemplate.opsForValue().set(key(nodeId), new ArrayList<>(arrivals), ttl);
+			arrivalCacheTemplate.opsForValue().set(key(nodeId), arrivals, ttl);
 			return true;
 		} catch (RuntimeException e) {
 			log.warn("Redis 저장 실패 - key={}: {}", key(nodeId), e.toString());
