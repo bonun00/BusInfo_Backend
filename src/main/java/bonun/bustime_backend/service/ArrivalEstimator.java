@@ -60,7 +60,7 @@ public class ArrivalEstimator {
 	private final Map<String, StopState> states = new ConcurrentHashMap<>();
 
 	/**
-	 * @param trackedNodeIds 상태를 보관할 정류장 (그 외 정류장은 조회 시각 기준으로 계산)
+	 * @param trackedNodeIds 상태를 보관할 정류장 (그 외 정류장이 들어오면 IllegalArgumentException)
 	 * @param arrivalWindow  응답에서 사라진 버스의 도착 예정까지 이 시간 이하로 남았으면(또는 지났으면) 도착으로 판단
 	 * @param maxPollGap     직전 조회와 이 시간 넘게 벌어지면 이전 상태를 버리고 새로 시작
 	 */
@@ -71,12 +71,9 @@ public class ArrivalEstimator {
 	}
 
 	public Estimate estimate(String nodeId, List<ArrivalItem> items, Instant now) {
+		// 호출하는 쪽(스케줄러, 첫 요청 직접 조회)이 등록된 정류장만 넘긴다. 다른 값이 오면 상태가 쌓이지 않게 바로 막는다
 		if (!trackedNodeIds.contains(nodeId)) {
-			List<ArrivalInfo> arrivals = new ArrayList<>();
-			for (ArrivalItem item : items) {
-				arrivals.add(item.toArrivalInfo(expireAt(now, item)));
-			}
-			return new Estimate(arrivals, List.of(), null, now);
+			throw new IllegalArgumentException("등록되지 않은 정류장: " + nodeId);
 		}
 
 		StopState state = states.computeIfAbsent(nodeId, id -> new StopState());

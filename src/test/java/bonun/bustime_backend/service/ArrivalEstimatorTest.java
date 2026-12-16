@@ -1,6 +1,7 @@
 package bonun.bustime_backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -162,12 +163,11 @@ class ArrivalEstimatorTest {
 	}
 
 	@Test
-	void 추적하지_않는_정류장은_조회_시각을_기준으로_계산한다() {
+	void 등록되지_않은_정류장이면_예외를_던진다() {
 		ArrivalItem other = new ArrivalItem("OTHER", "기타", "R113", "113", "농어촌버스", "일반차량", 300, 3);
-		estimator.estimate("OTHER", List.of(other), at(0));
 
-		Estimate estimate = estimator.estimate("OTHER", List.of(other), at(60));
-
-		assertThat(estimate.arrivals()).extracting(ArrivalInfo::expireAt).containsExactly(millis(60 + 300));
+		assertThatThrownBy(() -> estimator.estimate("OTHER", List.of(other), at(0)))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessageContaining("OTHER");
 	}
 }
