@@ -47,6 +47,7 @@ bus:
     daily-call-limit: 400000  # 한도 50만 회의 80%
     arrival-window: 120s      # 사라진 버스의 도착 예정이 이 시간 안이면 도착으로 판단 (조회 주기 60초 + 보정 오차 30초 + 여유)
     cache-ttl: 300s
+    retry-after-failure: 10s  # 조회가 실패한 정류장은 이만큼 뒤에 다시 조회 (60초를 기다리면 성공 사이 간격이 150초를 넘어 보정 상태가 초기화됨)
   stops:
     - { name: "창 원 T/R", node-id: TSB390000116 }
     - { name: "마산T/R (합성동)", node-id: TSB417000102 }

@@ -57,7 +57,7 @@ class ArrivalRefreshSchedulerTest {
 			.mapToObj(i -> new BusProperties.Stop("정류장" + i, "NODE" + i))
 			.toList();
 		BusProperties.Scheduler config = new BusProperties.Scheduler(enabled, Duration.ofSeconds(60), 6,
-			"Asia/Seoul", "06:00", "23:00", 400_000, Duration.ofSeconds(120), Duration.ofSeconds(300));
+			"Asia/Seoul", "06:00", "23:00", 400_000, Duration.ofSeconds(120), Duration.ofSeconds(300), Duration.ofSeconds(10));
 		return new ArrivalRefreshScheduler(arrivalService, callCounter, new BusProperties(config, stops), clock,
 			executor, mock(RefreshHealthMonitor.class), mock(Notifier.class), pollSchedule);
 	}
@@ -123,6 +123,28 @@ class ArrivalRefreshSchedulerTest {
 		clock.advance(Duration.ofSeconds(1));
 		scheduler.tick();
 		verify(arrivalService, times(6)).refresh(anyString());
+		verify(arrivalService, times(2)).refresh("NODE1");
+	}
+
+	@Test
+	void 실패한_정류장은_조회_주기를_기다리지_않고_10초_뒤에_다시_호출한다() {
+		when(arrivalService.refresh("NODE1")).thenReturn(RefreshResult.FAILED, RefreshResult.UNCHANGED);
+		ArrivalRefreshScheduler scheduler = scheduler(true, 2);
+
+		scheduler.tick();
+		clock.advance(Duration.ofSeconds(9));
+		scheduler.tick();
+		verify(arrivalService, times(1)).refresh("NODE1");
+
+		clock.advance(Duration.ofSeconds(1));
+		scheduler.tick();
+		verify(arrivalService, times(2)).refresh("NODE1");
+		// 성공한 정류장은 그대로 조회 주기를 기다린다
+		verify(arrivalService, times(1)).refresh("NODE2");
+
+		// 다시 성공했으니 이후로는 조회 주기를 따른다
+		clock.advance(Duration.ofSeconds(59));
+		scheduler.tick();
 		verify(arrivalService, times(2)).refresh("NODE1");
 	}
 

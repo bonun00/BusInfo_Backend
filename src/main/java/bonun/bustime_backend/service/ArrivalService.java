@@ -83,10 +83,15 @@ public class ArrivalService {
 		Future<RefreshResult> future;
 		try {
 			future = arrivalRefreshExecutor.submit(() -> {
+				RefreshResult result = RefreshResult.FAILED;
 				try {
-					return refresh(nodeId);
+					result = refresh(nodeId);
+					return result;
 				} finally {
-					pollSchedule.finish(nodeId, clock.instant().plus(properties.scheduler().pollInterval()));
+					// 실패하면 스케줄러가 곧 다시 조회하도록 짧게 잡는다
+					BusProperties.Scheduler config = properties.scheduler();
+					Duration wait = result == RefreshResult.FAILED ? config.retryAfterFailure() : config.pollInterval();
+					pollSchedule.finish(nodeId, clock.instant().plus(wait));
 				}
 			});
 		} catch (RejectedExecutionException e) {

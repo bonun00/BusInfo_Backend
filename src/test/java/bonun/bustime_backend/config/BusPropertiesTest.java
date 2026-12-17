@@ -24,6 +24,7 @@ class BusPropertiesTest {
 		assertThat(scheduler.maxCallsPerTick()).isEqualTo(6);
 		assertThat(scheduler.cacheTtl()).isEqualTo(Duration.ofSeconds(300));
 		assertThat(scheduler.arrivalWindow()).isEqualTo(Duration.ofSeconds(120));
+		assertThat(scheduler.retryAfterFailure()).isEqualTo(Duration.ofSeconds(10));
 
 		// 65개 중 이룡농협·이룡이 같은 ID라 64개
 		assertThat(properties.stops()).hasSize(65);

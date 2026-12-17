@@ -68,7 +68,7 @@ class ArrivalServiceTest {
 
 	private ArrivalService service(Instant now) {
 		BusProperties.Scheduler config = new BusProperties.Scheduler(true, Duration.ofSeconds(60), 6,
-			"Asia/Seoul", "06:00", "23:00", 400_000, Duration.ofSeconds(120), Duration.ofSeconds(300));
+			"Asia/Seoul", "06:00", "23:00", 400_000, Duration.ofSeconds(120), Duration.ofSeconds(300), Duration.ofSeconds(10));
 		BusProperties properties = new BusProperties(config, List.of(new BusProperties.Stop("정류장1", "NODE1")));
 		return new ArrivalService(apiClient, cacheStore,
 			new ArrivalEstimator(Set.of("NODE1"), Duration.ofSeconds(120), Duration.ofSeconds(150)), properties,
@@ -115,6 +115,8 @@ class ArrivalServiceTest {
 		assertThat(service.getArrivalInfoByNodeId("NODE1")).isEmpty();
 
 		verify(apiClient, times(1)).fetch("NODE1");
+		// 사용자 요청은 다시 부르지 않지만, 스케줄러가 조회 주기보다 일찍(10초 뒤) 다시 조회한다
+		assertThat(pollSchedule.isDue("NODE1", Instant.parse("2026-08-25T01:00:10Z"))).isTrue();
 	}
 
 	@Test

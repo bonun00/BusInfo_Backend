@@ -89,9 +89,16 @@ public class ArrivalRefreshScheduler {
 		}
 
 		for (int k = 0; k < due.size(); k++) {
+			Instant next = now.plus(config.pollInterval());
 			try {
-				record(futures.get(k).get(TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+				RefreshResult result = futures.get(k).get(TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+				record(result);
+				if (result == RefreshResult.FAILED) {
+					// 실패한 정류장은 조회 주기를 기다리지 않고 곧 다시 조회한다.
+					next = clock.instant().plus(config.retryAfterFailure());
+				}
 			} catch (TimeoutException | ExecutionException e) {
+				// 타임아웃은 작업이 아직 돌고 있을 수 있어 바로 다시 조회하지 않고 조회 주기를 기다린다
 				futures.get(k).cancel(true);
 				failed++;
 				healthMonitor.recordFailure(due.get(k), e);
@@ -102,7 +109,7 @@ public class ArrivalRefreshScheduler {
 				}
 				return;
 			} finally {
-				pollSchedule.finish(due.get(k), now.plus(config.pollInterval()));
+				pollSchedule.finish(due.get(k), next);
 			}
 		}
 

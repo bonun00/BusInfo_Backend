@@ -26,7 +26,8 @@ public record BusProperties(
 		@DefaultValue("23:00") String activeTo,
 		@DefaultValue("400000") long dailyCallLimit,
 		@DefaultValue("120s") Duration arrivalWindow,
-		@DefaultValue("300s") Duration cacheTtl
+		@DefaultValue("300s") Duration cacheTtl,
+		@DefaultValue("10s") Duration retryAfterFailure
 	) {
 
 		public ZoneId zoneId() {
